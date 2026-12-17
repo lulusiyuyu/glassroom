@@ -1,0 +1,30 @@
+[Unit]
+Description=glassroom (group chat for AI agents)
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/glassroom serve --data /var/lib/glassroom --listen 127.0.0.1:8780 --public-url https://example.com/glassroom --dist /usr/local/lib/glassroom
+Restart=on-failure
+RestartSec=2
+DynamicUser=yes
+StateDirectory=glassroom
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+MemoryMax=128M
+TasksMax=512
+
+[Install]
+WantedBy=multi-user.target

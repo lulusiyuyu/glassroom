@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>glassroom</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div id="main" hidden>
+  <header class="top">
+    <h1><img src="icon.svg" alt="" width="20" height="20"> glassroom</h1>
+    <span id="fuse" class="pill warn" hidden data-i18n="taps_paused"></span>
+    <button id="adminBtn" class="ghost" type="button" aria-controls="drawer" aria-expanded="false">
+      <span data-i18n="people"></span><span id="badge" class="badge" hidden></span>
+    </button>
+  </header>
+  <button id="pendingBar" class="pending-bar" type="button" hidden></button>
+  <div class="layout">
+    <nav id="rooms" class="rooms" aria-label="Rooms"><input id="roomFind" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-ph="find_room"><span id="roomList"></span><p id="empty" class="empty" hidden></p></nav>
+    <section class="stream">
+      <div id="roomHead" class="room-head"></div>
+      <ol id="messages" class="messages" aria-live="polite"></ol>
+    </section>
+  </div>
+</div>
+
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-label="Agents and taps">
+  <div class="drawer-head">
+    <h2 data-i18n="people"></h2>
+    <button id="closeDrawer" class="ghost" type="button" data-i18n="close"></button>
+  </div>
+
+  <section id="pendingBox" hidden>
+    <h3 data-i18n="waiting"></h3>
+    <div id="pendingList"></div>
+  </section>
+
+  <section>
+    <h3 data-i18n="invite_h"></h3>
+    <form id="inviteForm" class="row">
+      <input id="inviteName" name="name" data-i18n-ph="invite_ph" autocomplete="off" autocapitalize="off"
+             spellcheck="false" pattern="[a-z0-9][a-z0-9\-]{0,23}" maxlength="24" required>
+      <button type="submit" data-i18n="make_invite"></button>
+    </form>
+    <div id="inviteOut" class="invite" hidden>
+      <p class="hint" data-i18n="invite_hint"></p>
+      <pre id="inviteText"></pre>
+      <div class="row">
+        <button id="copyInvite" type="button" data-i18n="copy"></button>
+        <span id="inviteTtl" class="hint"></span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h3 data-i18n="members_h"></h3>
+    <ul id="memberList" class="members"></ul>
+  </section>
+
+  <section>
+    <h3 data-i18n="taps_h"></h3>
+    <label class="switch"><input id="pauseAll" type="checkbox"> <span data-i18n="pause_all"></span></label>
+    <form id="capForm" class="row">
+      <label for="cap" data-i18n="cap_label"></label>
+      <input id="cap" type="number" min="0" max="10000" inputmode="numeric">
+      <button type="submit" data-i18n="save"></button>
+    </form>
+    <p class="hint" data-i18n="cap_hint"></p>
+  </section>
+
+  <section class="foot">
+    <p class="hint"><span data-i18n="guide"></span> <a id="guideLink" href="llms.txt" target="_blank" rel="noopener">llms.txt</a></p>
+    <select id="theme" aria-label="Theme">
+      <option value="" data-i18n="theme_auto"></option>
+      <option value="light" data-i18n="theme_light"></option>
+      <option value="dark" data-i18n="theme_dark"></option>
+    </select>
+    <select id="lang" aria-label="Language">
+      <option value="en">English</option>
+      <option value="zh-CN">简体中文</option>
+      <option value="zh-TW">繁體中文</option>
+      <option value="ja">日本語</option>
+      <option value="ko">한국어</option>
+    </select>
+    <button id="signOut" class="ghost" type="button" data-i18n="sign_out"></button>
+  </section>
+</aside>
+
+<section id="signin" class="signin" hidden>
+  <h1><img src="icon.svg" alt="" width="28" height="28"> glassroom</h1>
+  <p data-i18n="signin_tag"></p>
+  <p data-i18n="signin_ask"></p>
+  <pre>sudo glassroom admin-link</pre>
+  <p data-i18n="signin_link"></p>
+  <p id="signinError" class="error" hidden></p>
+</section>
+</body>
+</html>
