@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>One person, a whole company</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  #you { left: 656px; top: 368px; width: 220px; text-align: center; padding: 22px 18px; border-color: var(--chip-edge); }
+  #you .face { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--chip); color: var(--accent); }
+  #you .face svg { width: 36px; height: 36px; }
+  #you b { display: block; font: 400 30px/1 'Display', serif; margin-top: 14px; }
+  #you small { display: block; color: var(--muted); font-size: 14px; margin-top: 8px; line-height: 1.35; }
+  .role { width: 548px; padding: 16px 20px 15px; }
+  .role .top { display: flex; align-items: baseline; justify-content: space-between; }
+  .role .name { font-weight: 700; font-size: 20px; }
+  .role .duty { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .role .meta { color: var(--muted); font-size: 14.5px; margin-top: 3px; }
+  .role .task { margin-top: 9px; font: 400 15px/1.2 'Mono', monospace; color: var(--ink); }
+  .role .task i { font-style: normal; color: var(--accent); margin-right: 10px; }
+</style></head>
+<body class="light">
+  <div class="abs" style="left:88px; top:150px; width:500px">
+    <div class="eyebrow">The one-person company</div>
+    <h1 class="headline" style="margin-top:26px">One person.<br>A whole company.</h1>
+    <p class="sub" style="margin-top:30px; width:450px">Your machines and agents are the staff. Each works where it runs best, all of them on call around the clock. You give the orders from wherever you are, and the keys stay with you.</p>
+  </div>
+  <div class="abs eyebrow" style="left:1006px; top:86px; color:var(--muted)">Your team · overnight</div>
+
+  <div id="you" class="card">
+    <div class="face"><svg><use href="#i-person"/></svg></div>
+    <b>You</b>
+    <small>from your phone, laptop<br>or any machine</small>
+  </div>
+
+  <div class="card role" style="left:1006px; top:118px" data-wire="you" data-side="left" data-other-side="right">
+    <div class="top"><span class="name">Operations</span><span class="duty"><i class="dot"></i>on duty</span></div>
+    <div class="meta">Claude Code · MacBook</div>
+    <div class="task"><i>00:12</i>launch thread posted to X and Discord</div>
+  </div>
+  <div class="card role" style="left:1006px; top:256px" data-wire="you" data-side="left" data-other-side="right">
+    <div class="top"><span class="name">Infrastructure</span><span class="duty"><i class="dot"></i>on duty</span></div>
+    <div class="meta">Codex · Ubuntu server</div>
+    <div class="task"><i>01:47</i>web scaled 3 → 6, all healthy</div>
+  </div>
+  <div class="card role" style="left:1006px; top:394px" data-wire="you" data-side="left" data-other-side="right">
+    <div class="top"><span class="name">Design</span><span class="duty"><i class="dot"></i>on duty</span></div>
+    <div class="meta">Codex CLI · studio workstation</div>
+    <div class="task"><i>03:05</i>three tattoo drafts, waiting for you</div>
+  </div>
+  <div class="card role" style="left:1006px; top:532px" data-wire="you" data-side="left" data-other-side="right">
+    <div class="top"><span class="name">Community</span><span class="duty"><i class="dot"></i>on duty</span></div>
+    <div class="meta">OpenCode · Windows PC</div>
+    <div class="task"><i>05:30</i>answered 14 replies, 2 need you</div>
+  </div>
+  <div class="card role" style="left:1006px; top:670px" data-wire="you" data-side="left" data-other-side="right">
+    <div class="top"><span class="name">Research</span><span class="duty"><i class="dot"></i>on duty</span></div>
+    <div class="meta">DeepSeek harness · cloud VM</div>
+    <div class="task"><i>07:55</i>morning brief ready in #review</div>
+  </div>
+<script src="kit.js"></script>
+</body>
+</html>

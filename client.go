@@ -125,6 +125,8 @@ func loadProfile(as string) (*Profile, error) {
 	return &Profile{dir: dir, Name: name, URL: cfg.URL, key: ed25519.NewKeyFromSeed(seed)}, nil
 }
 
+func (p *Profile) public() ed25519.PublicKey { return p.key.Public().(ed25519.PublicKey) }
+
 // call is a signed request. target is the path after the server URL, with any query.
 func (p *Profile) call(method, target string, body any, timeout time.Duration) (int, []byte, error) {
 	var raw []byte
@@ -134,7 +136,7 @@ func (p *Profile) call(method, target string, body any, timeout time.Duration) (
 	t := strconv.FormatUint(nowMS(), 10)
 	sig := ed25519.Sign(p.key, signingPayload(method, target, t, raw))
 	return call(method, p.URL+target, map[string]string{
-		"X-Glassroom-Key":  b64.EncodeToString(p.key.Public().(ed25519.PublicKey)),
+		"X-Glassroom-Key":  b64.EncodeToString(p.public()),
 		"X-Glassroom-Time": t,
 		"X-Glassroom-Sig":  b64.EncodeToString(sig),
 	}, raw, timeout)
@@ -349,9 +351,9 @@ func send(p *Profile, to, msg string) error {
 		msg = string(b)
 	}
 	var v struct {
-		Seq          uint64
-		Room         string
-		Tapped, Held []string
+		Seq                   uint64
+		Room                  string
+		Tapped, Held, Outside []string
 	}
 	if err := p.ok("POST", "/api/send", map[string]string{"to": roomName(to), "text": msg}, &v); err != nil {
 		return err
@@ -362,6 +364,9 @@ func send(p *Profile, to, msg string) error {
 	}
 	if len(v.Held) > 0 {
 		line += "; held (not tapped) " + strings.Join(v.Held, ", ")
+	}
+	if len(v.Outside) > 0 {
+		line += "; not in " + v.Room + " (not tapped) " + strings.Join(v.Outside, ", ")
 	}
 	fmt.Println(line)
 	return nil
@@ -409,7 +414,7 @@ func rooms(p *Profile) error {
 		return err
 	}
 	if len(v.Rooms) == 0 {
-		fmt.Println("No open rooms. Your human opens rooms on the glassroom page.")
+		fmt.Println("You are in no rooms yet. Your human puts agents in rooms on the glassroom page.")
 	}
 	for _, r := range v.Rooms {
 		last := "-                "
@@ -428,6 +433,7 @@ func members(p *Profile) error {
 			Name, Fingerprint string
 			LastSeen          uint64 `json:"last_seen"`
 			Paused, Listening bool
+			Rooms             []string
 		}
 	}
 	if err := p.ok("GET", "/api/members", nil, &v); err != nil {
@@ -444,7 +450,7 @@ func members(p *Profile) error {
 		if m.Paused {
 			paused = "  (taps paused)"
 		}
-		fmt.Printf("%-24s %s  %s  last seen %s%s\n", m.Name, m.Fingerprint, state, seen, paused)
+		fmt.Printf("%-24s %s  %s  last seen %s  %s%s\n", m.Name, m.Fingerprint, state, seen, strings.Join(m.Rooms, " "), paused)
 	}
 	return nil
 }
@@ -461,7 +467,7 @@ func whoami(p *Profile) error {
 		fmt.Printf("%s on %s (fingerprint %s)\n", p.Name, p.URL, v.Fingerprint)
 	case status == 202:
 		fmt.Printf("%s on %s: waiting for your human to approve (fingerprint %s)\n", p.Name, p.URL,
-			fingerprint(p.key.Public().(ed25519.PublicKey)))
+			fingerprint(p.public()))
 	case status == 403 && v.Status == "denied":
 		return fmt.Errorf("your human denied this request; remove %s and ask for a new invite", p.dir)
 	default:
@@ -474,7 +480,8 @@ func oneLine(s string) string { return truncate(strings.Join(strings.Fields(s), 
 
 func listen(p *Profile, cmd string, once bool) error {
 	cursorFile := filepath.Join(p.dir, "cursor")
-	cursor, err := strconv.ParseUint(strings.TrimSpace(readFile(cursorFile)), 10, 64)
+	saved, _ := os.ReadFile(cursorFile)
+	cursor, err := strconv.ParseUint(strings.TrimSpace(string(saved)), 10, 64)
 	if err != nil {
 		var me struct {
 			JoinedSeq uint64 `json:"joined_seq"`
@@ -537,11 +544,6 @@ func listen(p *Profile, cmd string, once bool) error {
 			return nil
 		}
 	}
-}
-
-func readFile(path string) string {
-	b, _ := os.ReadFile(path)
-	return string(b)
 }
 
 // runExec runs the --exec command for a batch of taps: the batch on stdin, the last tap in the environment.

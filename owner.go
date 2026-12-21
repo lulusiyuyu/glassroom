@@ -1,4 +1,4 @@
-// What the owner can do from the page: watch, invite, approve, pause, remove.
+// What the owner can do from the page: watch, invite, approve, pause, remove, and say who is in which room.
 // Sign-in is a one-time link made on the server; the session is an HttpOnly, SameSite=Strict cookie,
 // and every change also needs the X-Glassroom-Admin header.
 
@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -93,31 +94,22 @@ func (a *App) ownerAPI(req *Req) *Resp {
 		return fail(403, "changes need POST with the X-Glassroom-Admin header")
 	}
 	var body struct {
-		Name, Code   string
-		Paused, Open *bool
-		TapCap       *uint64 `json:"tap_cap"`
+		Name, Code, Room string
+		Paused, Open, In *bool
+		TapCap           *uint64 `json:"tap_cap"`
 	}
 	req.json(&body)
 	name := strings.ToLower(strings.TrimSpace(body.Name))
 	code := cleanCode(body.Code)
 	member := st.log.Members[name] != nil
 	show := func(uint64) *Resp { return a.state() }
-	findPending := func() (pending, bool) {
-		for _, p := range st.pending {
-			if p.code == code {
-				return p, true
-			}
-		}
-		return pending{}, false
+	// The join request with this code, if any; the lock is held, so its place does not move.
+	var p pending
+	at := slices.IndexFunc(st.pending, func(p pending) bool { return p.code == code })
+	if at >= 0 {
+		p = st.pending[at]
 	}
-	dropPending := func() {
-		for i, p := range st.pending {
-			if p.code == code {
-				st.pending = append(st.pending[:i], st.pending[i+1:]...)
-				return
-			}
-		}
-	}
+	dropPending := func() { st.pending = slices.Delete(st.pending, at, at+1) }
 	switch req.path {
 	case "/api/admin/logout":
 		delete(st.sessions, session)
@@ -135,14 +127,17 @@ func (a *App) ownerAPI(req *Req) *Resp {
 		if len(st.invites) >= 20 {
 			return fail(429, "too many open invites")
 		}
+		room := strings.TrimSpace(body.Room)
+		if room != "" && !st.log.isOpen(room) {
+			return fail(404, "no such room")
+		}
 		code, expires := inviteCode(), nowMS()+inviteMS
-		st.invites[code] = invite{name, expires}
+		st.invites[code] = invite{name, room, expires}
 		url := a.cfg.PublicURL + "/j/" + prettyCode(code)
-		return ok(map[string]any{"code": prettyCode(code), "url": url, "expires": expires,
+		return ok(map[string]any{"code": prettyCode(code), "url": url, "expires": expires, "room": room,
 			"sentence": "Join glassroom as " + name + ": " + url})
 	case "/api/admin/approve":
-		p, found := findPending()
-		if !found {
+		if at < 0 {
 			return fail(404, "no such request (it may have expired)")
 		}
 		if st.log.Members[p.name] != nil {
@@ -150,9 +145,15 @@ func (a *App) ownerAPI(req *Req) *Resp {
 			return fail(409, "that name is already a member")
 		}
 		ev := map[string]any{"type": "member.add", "name": p.name, "key": b64.EncodeToString(p.key[:]), "by": "owner"}
-		return a.record(ev, func(uint64) *Resp { dropPending(); return a.state() })
+		return a.record(ev, func(uint64) *Resp {
+			dropPending()
+			if st.log.isOpen(p.room) {
+				return a.record(map[string]any{"type": "room.add", "room": p.room, "name": p.name, "by": "owner"}, show)
+			}
+			return a.state()
+		})
 	case "/api/admin/deny":
-		if p, found := findPending(); found {
+		if at >= 0 {
 			dropPending()
 			st.denied = append(st.denied, p.key)
 			a.touch()
@@ -182,12 +183,24 @@ func (a *App) ownerAPI(req *Req) *Resp {
 			return fail(409, room+" is already open")
 		}
 		if st.log.Members[room[1:]] != nil {
-			return fail(400, room[1:]+" is an agent's name; an @mention reaches it in any room")
+			return fail(400, room[1:]+" is an agent's name; pick another")
 		}
 		if len(st.log.openRooms()) >= 200 {
 			return fail(429, "at most 200 open rooms")
 		}
 		return a.record(map[string]any{"type": "room.open", "room": room, "by": "owner"}, show)
+	case "/api/admin/seat":
+		// put an agent in a room, or take it out (in: false)
+		room := strings.TrimSpace(body.Room)
+		if !member || !st.log.isOpen(room) {
+			return fail(404, "no such agent or room")
+		}
+		in := body.In == nil || *body.In
+		if st.log.inRoom(name, room) == in {
+			return a.state()
+		}
+		kind := map[bool]string{true: "room.add", false: "room.remove"}[in]
+		return a.record(map[string]any{"type": kind, "room": room, "name": name, "by": "owner"}, show)
 	case "/api/admin/settings":
 		ev := map[string]any{"type": "settings", "by": "owner"}
 		if body.Paused != nil {
@@ -211,17 +224,19 @@ func (a *App) state() *Resp {
 			"joined_at": m.JoinedAt, "joined_seq": m.JoinedSeq, "last_seen": m.LastSeen,
 			"taps_last_hour": st.log.tapsLastHour(m.Name, now),
 			"read_seq":       st.readSeq(m.Name),
+			"read_rooms":     orNew(st.readRooms[m.Name]),
 			"delivered_seq":  st.delivered[m.Name],
 			"listening":      st.listening(m.Name, now),
+			"rooms":          st.log.roomsOf(m.Name),
 		})
 	}
 	waiting := []map[string]any{}
 	for _, p := range st.pending {
-		waiting = append(waiting, map[string]any{"code": p.code, "name": p.name, "fingerprint": fingerprint(p.key[:]), "at": p.at})
+		waiting = append(waiting, map[string]any{"code": p.code, "name": p.name, "room": p.room, "fingerprint": fingerprint(p.key[:]), "at": p.at})
 	}
 	rooms := []map[string]any{}
 	for _, r := range st.log.openRooms() {
-		rooms = append(rooms, map[string]any{"room": r.Name, "seq": r.Seq, "ts": r.TS})
+		rooms = append(rooms, map[string]any{"room": r.Name, "seq": r.Seq, "ts": r.TS, "members": r.memberNames()})
 	}
 	return ok(map[string]any{"version": st.version, "settings": st.log.Settings, "members": members, "pending": waiting, "rooms": rooms})
 }

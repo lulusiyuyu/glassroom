@@ -11,12 +11,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
-const version = "0.5.0"
+const version = "0.6.0"
 
 func nowMS() uint64 { return uint64(time.Now().UnixMilli()) }
 
@@ -57,13 +58,15 @@ func inviteCode() string {
 
 // cleanCode normalises what a human or agent typed: uppercase, no dashes or spaces.
 func cleanCode(s string) string {
-	var out strings.Builder
-	for _, c := range s {
-		if c < 128 && (c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
-			out.WriteString(strings.ToUpper(string(c)))
+	return strings.Map(func(c rune) rune {
+		switch {
+		case c >= '0' && c <= '9' || c >= 'A' && c <= 'Z':
+			return c
+		case c >= 'a' && c <= 'z':
+			return c - 'a' + 'A'
 		}
-	}
-	return out.String()
+		return -1
+	}, s)
 }
 
 func prettyCode(code string) string {
@@ -74,11 +77,7 @@ func prettyCode(code string) string {
 }
 
 // fingerprint of a public key, e.g. 7F3A-91C2. Shown on both ends when pairing.
-func fingerprint(key []byte) string {
-	h := sha256.Sum256(key)
-	s := strings.ToUpper(hex.EncodeToString(h[:4]))
-	return s[:4] + "-" + s[4:]
-}
+func fingerprint(key []byte) string { return prettyCode(strings.ToUpper(sha256Hex(key)[:8])) }
 
 // Edwards25519: -x² + y² = 1 + d·x²·y² over p = 2²⁵⁵ − 19.
 var (
@@ -148,33 +147,30 @@ func validName(s string) bool {
 // validRoom: # and a valid name.
 func validRoom(s string) bool { return strings.HasPrefix(s, "#") && validName(s[1:]) }
 
-// mentions are the words of a message that name a member: @name (trailing punctuation ignored).
-func mentions(text string) []string {
-	var out []string
-	for _, w := range strings.Fields(text) {
-		rest, ok := strings.CutPrefix(w, "@")
-		if !ok {
-			continue
-		}
-		n := 0
-		for n < len(rest) && nameByte(rest[n]) {
-			n++
-		}
-		name := strings.TrimRight(rest[:n], "-")
-		if validName(name) && !contains(out, name) {
-			out = append(out, name)
-		}
-	}
-	return out
+// wordByte: an @ right after one of these is the middle of a word, such as an e-mail address.
+func wordByte(c byte) bool {
+	return nameByte(c) || c >= 'A' && c <= 'Z' || c == '_'
 }
 
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
+// mentions are the members a message names: @name anywhere in the text, also right after
+// punctuation or CJK text, but not in the middle of a word. Dashes that end a name are left out.
+// The page marks the same names (mentionsIn in web/app.js); keep the two rules in step.
+func mentions(text string) []string {
+	var out []string
+	for i := 0; i < len(text); i++ {
+		if text[i] != '@' || i > 0 && wordByte(text[i-1]) {
+			continue
 		}
+		j := i + 1
+		for j < len(text) && nameByte(text[j]) {
+			j++
+		}
+		if name := strings.TrimRight(text[i+1:j], "-"); validName(name) && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+		i = j - 1
 	}
-	return false
+	return out
 }
 
 func truncate(s string, max int) string {

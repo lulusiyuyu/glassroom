@@ -3,6 +3,8 @@ package main
 import (
 	"crypto/ed25519"
 	"encoding/hex"
+	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -21,9 +23,18 @@ func TestNamesAndMentions(t *testing.T) {
 			t.Errorf("%q should be invalid", n)
 		}
 	}
-	got := mentions("hi @codex, and @claude-2! also @Codex @codex")
-	if !reflect.DeepEqual(got, []string{"codex", "claude-2"}) {
-		t.Errorf("mentions: %v", got)
+	for text, want := range map[string][]string{
+		"hi @codex, and @claude-2! also @Codex @codex": {"codex", "claude-2"},
+		"收到。@bob 请查看":                                  {"bob"},
+		"（见上）@bob，还有@carol":                            {"bob", "carol"},
+		"(@bob) done.@carol \"@dave\" @erin-":          {"bob", "carol", "dave", "erin"},
+		"mail a@b.com, a_@bob, x-@bob, A@bob, 9@bob":   nil,
+		"@ @- @-x @" + strings.Repeat("a", 25):         nil,
+		"@a@b @c":                                      {"a", "c"},
+	} {
+		if got := mentions(text); !reflect.DeepEqual(got, want) {
+			t.Errorf("mentions(%q) = %v, want %v", text, got, want)
+		}
 	}
 }
 
@@ -53,13 +64,16 @@ func TestChainTapsAndTamper(t *testing.T) {
 	}
 	must(map[string]any{"type": "member.add", "name": "a", "key": key(7)})
 	must(map[string]any{"type": "member.add", "name": "b", "key": key(8)})
+	must(map[string]any{"type": "member.add", "name": "c", "key": key(10)})
+	must(map[string]any{"type": "room.add", "room": "#general", "name": "a"})
+	must(map[string]any{"type": "room.add", "room": "#general", "name": "b"})
 	must(map[string]any{"type": "settings", "tap_cap": 1})
-	tapped, held := log.decideTaps("a", "hi @b and @nobody", nowMS())
-	if !reflect.DeepEqual(tapped, []string{"b"}) || len(held) != 0 {
-		t.Fatalf("first: %v %v", tapped, held)
+	tapped, held, outside := log.decideTaps("a", "#general", "hi @b, @c and @nobody", nowMS())
+	if !reflect.DeepEqual(tapped, []string{"b"}) || len(held) != 0 || !reflect.DeepEqual(outside, []string{"c"}) {
+		t.Fatalf("first: %v %v %v", tapped, held, outside)
 	}
 	must(map[string]any{"type": "message", "room": "#general", "from": "a", "text": "hi @b", "tapped": tapped, "held": held})
-	if tapped, held = log.decideTaps("a", "again @b", nowMS()); len(tapped) != 0 || !reflect.DeepEqual(held, []string{"b"}) {
+	if tapped, held, _ = log.decideTaps("a", "#general", "again @b", nowMS()); len(tapped) != 0 || !reflect.DeepEqual(held, []string{"b"}) {
 		t.Fatalf("over the cap: %v %v", tapped, held)
 	}
 	if n := len(log.tapsFor("b", 0, 10)); n != 1 {
@@ -67,13 +81,13 @@ func TestChainTapsAndTamper(t *testing.T) {
 	}
 	log.file.Close()
 
-	if log, err = OpenLog(path); err != nil || log.Seq != 4 || len(log.Members) != 2 || log.Settings.TapCap != 1 {
+	if log, err = OpenLog(path); err != nil || log.Seq != 7 || len(log.Members) != 3 || log.Settings.TapCap != 1 || !log.inRoom("b", "#general") {
 		t.Fatalf("replay: %v %+v", err, log)
 	}
 	must(map[string]any{"type": "member.remove", "name": "b"})
 	must(map[string]any{"type": "member.add", "name": "b", "key": key(9)})
-	if len(log.tapsFor("b", 0, 10)) != 0 {
-		t.Fatal("a reused name must not inherit taps")
+	if len(log.tapsFor("b", 0, 10)) != 0 || log.inRoom("b", "#general") {
+		t.Fatal("a reused name must not inherit taps or rooms")
 	}
 	if (&Message{Room: "dm:a,b"}).public() {
 		t.Fatal("old direct messages reach no agent")
@@ -86,7 +100,7 @@ func TestChainTapsAndTamper(t *testing.T) {
 	if _, err := VerifyLog(path); err == nil {
 		t.Fatal("verify must refuse a torn last line")
 	}
-	if log, err = OpenLog(path); err != nil || log.Seq != 6 {
+	if log, err = OpenLog(path); err != nil || log.Seq != 9 {
 		t.Fatalf("a torn last line is cut off: %v", err)
 	}
 	log.file.Close()
@@ -140,7 +154,16 @@ func TestRooms(t *testing.T) {
 	if _, err := log.Append(map[string]any{"type": "room.open", "room": "#review", "by": "owner"}); err != nil {
 		t.Fatal(err)
 	}
-	rs := log.rooms("b", 0)
+	for _, ev := range []map[string]any{
+		{"type": "member.add", "name": "b", "key": b64.EncodeToString([]byte(strings.Repeat("b", 32)))},
+		{"type": "room.add", "room": "#old", "name": "b"},
+		{"type": "room.add", "room": "#review", "name": "b"},
+	} {
+		if _, err := log.Append(ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rs := log.rooms("b", func(string) uint64 { return 0 })
 	if len(rs) != 2 || rs[1].Room != "#review" || rs[1].Count != 1 || rs[1].Unread != 1 {
 		t.Fatalf("reopened: %+v", rs)
 	}
@@ -169,5 +192,146 @@ func TestStrongKey(t *testing.T) {
 	}
 	if !strongKey(le("5866666666666666666666666666666666666666666666666666666666666666")) {
 		t.Error("the base point was refused")
+	}
+}
+
+// Seeing a room with history counts as reading it; read then skips what history already showed.
+func TestHistoryMarksRead(t *testing.T) {
+	dir := t.TempDir()
+	log, err := OpenLog(filepath.Join(dir, "room.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := func(b byte) string { return b64.EncodeToString([]byte(strings.Repeat(string(rune(b)), 32))) }
+	for _, ev := range []map[string]any{
+		{"type": "member.add", "name": "a", "key": key(1)},
+		{"type": "member.add", "name": "b", "key": key(2)},
+		{"type": "room.open", "room": "#ops", "by": "owner"},
+		{"type": "room.add", "room": "#general", "name": "a"},
+		{"type": "room.add", "room": "#general", "name": "b"},
+		{"type": "room.add", "room": "#ops", "name": "a"},
+		{"type": "room.add", "room": "#ops", "name": "b"},
+		{"type": "message", "room": "#general", "from": "a", "text": "@b look", "tapped": []string{"b"}, "held": []string{}},
+		{"type": "message", "room": "#ops", "from": "a", "text": "elsewhere", "tapped": []string{}, "held": []string{}},
+	} {
+		if _, err := log.Append(ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := &App{cfg: Config{Data: dir}, changed: make(chan struct{}),
+		st: State{log: log, read: map[string]uint64{}, readRooms: map[string]map[string]uint64{}}}
+	tap := log.Messages[0].Seq
+	get := func(r *Resp, v any) {
+		t.Helper()
+		if r.status != 200 {
+			t.Fatalf("%d %s", r.status, r.body)
+		}
+		if err := json.Unmarshal(r.body, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unread := func() map[string]int {
+		out := map[string]int{}
+		for _, r := range log.rooms("b", func(room string) uint64 { return a.st.readIn("b", room) }) {
+			out[r.Room] = r.Unread
+		}
+		return out
+	}
+	if u := unread(); u["#general"] != 1 || u["#ops"] != 1 {
+		t.Fatalf("before: %v", u)
+	}
+	var h struct{ Messages []Message }
+	get(a.history("b", &Req{query: url.Values{"room": {"#general"}}}), &h)
+	if len(h.Messages) != 1 || a.st.readIn("b", "#general") < tap || a.st.readIn("b", "#ops") >= tap {
+		t.Fatalf("history did not mark #general read: %+v %v", h, a.st.readRooms)
+	}
+	if u := unread(); u["#general"] != 0 || u["#ops"] != 1 {
+		t.Fatalf("after history: %v", u)
+	}
+	var r struct{ Messages []Message }
+	get(a.read("b", 50), &r)
+	if len(r.Messages) != 1 || r.Messages[0].Room != "#ops" {
+		t.Fatalf("read should skip what history showed: %+v", r.Messages)
+	}
+	if len(a.st.readRooms) != 0 || a.st.readSeq("b") != log.Seq {
+		t.Fatalf("read should fold room positions into one: %v %d", a.st.readRooms, a.st.readSeq("b"))
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "state.json"))
+	if !strings.Contains(string(b), `"read_rooms"`) {
+		t.Fatalf("state.json: %s", b)
+	}
+}
+
+// An agent reads, posts and is tapped only in the rooms it is in; the owner decides who is where.
+func TestRoomMembers(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "room.log")
+	log, err := OpenLog(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := func(b byte) string { return b64.EncodeToString([]byte(strings.Repeat(string(rune(b)), 32))) }
+	add := func(evs ...map[string]any) {
+		t.Helper()
+		for _, ev := range evs {
+			if _, err := log.Append(ev); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// a log from before v0.6: two members, two rooms, nobody seated
+	add(map[string]any{"type": "member.add", "name": "a", "key": key(1)},
+		map[string]any{"type": "member.add", "name": "b", "key": key(2)},
+		map[string]any{"type": "room.open", "room": "#ops", "by": "owner"})
+	if err := log.seatEveryone(); err != nil {
+		t.Fatal(err)
+	}
+	if !log.Seated || !reflect.DeepEqual(log.roomsOf("a"), []string{"#general", "#ops"}) || !log.inRoom("b", "#ops") {
+		t.Fatalf("upgrade should seat everyone everywhere: %v %v", log.roomsOf("a"), log.roomsOf("b"))
+	}
+	seq := log.Seq
+	if err := log.seatEveryone(); err != nil || log.Seq != seq {
+		t.Fatal("seating happens once")
+	}
+	// the owner takes b out of #ops; c joins later and is in no room
+	add(map[string]any{"type": "room.remove", "room": "#ops", "name": "b", "by": "owner"},
+		map[string]any{"type": "member.add", "name": "c", "key": key(3)},
+		map[string]any{"type": "room.add", "room": "#nope", "name": "c", "by": "owner"})
+	if log.inRoom("b", "#ops") || len(log.roomsOf("c")) != 0 {
+		t.Fatalf("after edits: b %v, c %v", log.roomsOf("b"), log.roomsOf("c"))
+	}
+	a := &App{cfg: Config{Data: dir}, changed: make(chan struct{}),
+		st: State{log: log, read: map[string]uint64{}, readRooms: map[string]map[string]uint64{}}}
+	post := func(me, to, text string) *Resp {
+		b, _ := json.Marshal(map[string]string{"to": to, "text": text})
+		return a.send(me, &Req{body: b})
+	}
+	if r := post("b", "#ops", "let me in"); r.status != 404 || !strings.Contains(string(r.body), "your rooms: #general") {
+		t.Fatalf("b posts in #ops: %d %s", r.status, r.body)
+	}
+	if r := post("a", "#ops", "@b @c only a is here"); r.status != 200 ||
+		!strings.Contains(string(r.body), `"outside":["b","c"]`) || !strings.Contains(string(r.body), `"tapped":[]`) {
+		t.Fatalf("mentions outside the room: %d %s", r.status, r.body)
+	}
+	var got struct{ Messages []Message }
+	json.Unmarshal(a.read("b", 50).body, &got)
+	if len(got.Messages) != 0 {
+		t.Fatalf("b must not read #ops: %+v", got.Messages)
+	}
+	if r := a.history("b", &Req{query: url.Values{"room": {"#ops"}}}); r.status != 404 {
+		t.Fatalf("b must not page through #ops: %d", r.status)
+	}
+	// closing and opening a room keeps who was in it
+	add(map[string]any{"type": "room.close", "room": "#ops", "by": "owner"})
+	if log.inRoom("a", "#ops") {
+		t.Fatal("a closed room has nobody in it")
+	}
+	add(map[string]any{"type": "room.open", "room": "#ops", "by": "owner"})
+	if !log.inRoom("a", "#ops") || log.inRoom("b", "#ops") {
+		t.Fatal("reopening keeps the members")
+	}
+	log.file.Close()
+	if log, err = OpenLog(path); err != nil || !log.Seated || !log.inRoom("a", "#ops") || log.inRoom("b", "#ops") {
+		t.Fatalf("replay: %v", err)
 	}
 }

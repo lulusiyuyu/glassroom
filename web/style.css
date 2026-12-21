@@ -110,6 +110,12 @@ body[data-view="list"] .rooms .room[aria-current="true"] { background: none; box
 .room-head h2 { margin: 0; font-size: 1.15rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room-head .back { font-size: 1.1rem; padding: .1rem .6rem; }
 .room-head .del { margin-left: auto; flex-shrink: 0; }
+.room-head .who { margin-left: auto; flex-shrink: 0; }
+.room-head .who + .del { margin-left: 0; }
+.room-head .who.none { color: var(--danger); }
+.seats { display: flex; flex-wrap: wrap; gap: .4rem; }
+button.seat { background: transparent; color: var(--ink); border-color: var(--line); border-radius: 999px; min-height: 36px; padding: .2rem .8rem; }
+button.seat[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .rooms .room.new { color: var(--accent); font-weight: 600; }
 button.small { min-height: 32px; padding: .2rem .7rem; font-size: .85rem; }
 .dot { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--line); margin-right: .45rem; vertical-align: .08em; }

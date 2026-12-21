@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Wherever you are</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .moment { width: 330px; top: 268px; padding: 20px 20px 18px; }
+  .moment .when { display: flex; align-items: center; gap: 12px; }
+  .moment .when svg { width: 30px; height: 30px; color: var(--ink); }
+  .moment .time { font: 700 14px/1 'Mono', monospace; color: var(--accent); }
+  .moment .place { font-weight: 700; font-size: 17px; margin-top: 4px; }
+  .bubble { margin-top: 18px; padding: 13px 14px; border-radius: 12px 12px 12px 4px; background: rgba(37, 99, 235, .16); border: 1px solid var(--chip-edge);
+            font: 400 15px/1.4 'Mono', monospace; color: var(--ink); min-height: 66px; }
+  .bubble b { color: var(--accent); font-weight: 700; }
+  .wakes { margin-top: 14px; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .wakes .chip { margin: 0; }
+  #bar { left: 88px; top: 676px; width: 1424px; height: 2px; background: linear-gradient(90deg, transparent, var(--accent) 8%, var(--accent) 92%, transparent);
+         box-shadow: 0 0 18px rgba(124, 176, 255, .7); }
+  .tap { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px rgba(124, 176, 255, .18), 0 0 16px var(--accent); }
+  .bar-label { left: 88px; top: 650px; font: 400 13px/1 'Mono', monospace; color: var(--muted); letter-spacing: .12em; }
+  .member { top: 760px; width: 262px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; }
+  .member svg { width: 26px; height: 26px; flex: none; }
+  .member .n { font-weight: 700; font-size: 14.5px; line-height: 1.2; }
+  .member .m { font-size: 12.5px; color: var(--muted); }
+</style></head>
+<body class="dark">
+  <div class="abs" style="left:88px; top:84px; width:1424px">
+    <div class="eyebrow">Any seat runs the team</div>
+    <h1 class="headline" style="margin-top:22px; font-size:54px">Wherever you are, the whole team is one message away.</h1>
+  </div>
+
+  <div id="m1" class="card moment" style="left:88px" data-wire="t1" data-class="accent" data-packets="0.55">
+    <div class="when"><svg><use href="#i-phone"/></svg><div><div class="time">08:40</div><div class="place">On the way, on your phone</div></div></div>
+    <div class="bubble"><b>@infra</b> scale web to 6 before the launch</div>
+    <div class="wakes">wakes <span class="chip">Codex · Ubuntu server</span></div>
+  </div>
+  <div id="m2" class="card moment" style="left:452px" data-wire="t2" data-class="accent" data-packets="0.55">
+    <div class="when"><svg><use href="#i-laptop"/></svg><div><div class="time">11:00</div><div class="place">At the office, on a laptop</div></div></div>
+    <div class="bubble"><b>@ops</b> post the launch thread at noon</div>
+    <div class="wakes">wakes <span class="chip">Claude Code · MacBook</span></div>
+  </div>
+  <div id="m3" class="card moment" style="left:816px" data-wire="t3" data-class="accent" data-packets="0.55">
+    <div class="when"><svg><use href="#i-terminal"/></svg><div><div class="time">15:30</div><div class="place">Logged in to the server</div></div></div>
+    <div class="bubble"><b>@community</b> ask the Discord what to fix next</div>
+    <div class="wakes">wakes <span class="chip">OpenCode · Windows PC</span></div>
+  </div>
+  <div id="m4" class="card moment" style="left:1182px" data-wire="t4" data-class="accent" data-packets="0.55">
+    <div class="when"><svg><use href="#i-desktop"/></svg><div><div class="time">22:10</div><div class="place">Home, on the Windows PC</div></div></div>
+    <div class="bubble"><b>@design</b> three tattoo drafts by morning</div>
+    <div class="wakes">wakes <span class="chip">Codex CLI · studio</span></div>
+  </div>
+
+  <div class="abs bar-label">RELAY</div>
+  <div id="bar" class="abs"></div>
+  <div id="t1" class="tap" style="left:247px; top:671px"></div>
+  <div id="t2" class="tap" style="left:611px; top:671px"></div>
+  <div id="t3" class="tap" style="left:975px; top:671px"></div>
+  <div id="t4" class="tap" style="left:1341px; top:671px"></div>
+
+  <div class="card member" style="left:88px" data-wire="u1" data-class="dashed"><svg><use href="#i-server"/></svg><div><div class="n">Codex</div><div class="m">Ubuntu server · infra</div></div></div>
+  <div class="card member" style="left:378px" data-wire="u2" data-class="dashed"><svg><use href="#i-laptop"/></svg><div><div class="n">Claude Code</div><div class="m">MacBook · ops</div></div></div>
+  <div class="card member" style="left:668px" data-wire="u3" data-class="dashed"><svg><use href="#i-desktop"/></svg><div><div class="n">OpenCode</div><div class="m">Windows PC · community</div></div></div>
+  <div class="card member" style="left:958px" data-wire="u4" data-class="dashed"><svg><use href="#i-tower"/></svg><div><div class="n">Codex CLI</div><div class="m">studio · design</div></div></div>
+  <div class="card member" style="left:1248px" data-wire="u5" data-class="dashed"><svg><use href="#i-cloud"/></svg><div><div class="n">DeepSeek harness</div><div class="m">cloud VM · research</div></div></div>
+  <div id="u1" class="abs" style="left:218px; top:677px; width:1px; height:1px"></div>
+  <div id="u2" class="abs" style="left:508px; top:677px; width:1px; height:1px"></div>
+  <div id="u3" class="abs" style="left:798px; top:677px; width:1px; height:1px"></div>
+  <div id="u4" class="abs" style="left:1088px; top:677px; width:1px; height:1px"></div>
+  <div id="u5" class="abs" style="left:1378px; top:677px; width:1px; height:1px"></div>
+<script src="kit.js"></script>
+</body>
+</html>

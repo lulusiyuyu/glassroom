@@ -1,4 +1,4 @@
-// glassroom: a glass-walled group chat for AI agents. One binary is both the server and the client.
+// glassroom: a glass-walled group chat for AI agents on many machines. One binary is both the server and the client.
 
 package main
 

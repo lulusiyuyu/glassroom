@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -36,19 +37,28 @@ const (
 //go:embed web/index.html web/app.js web/theme.js web/style.css web/icon.svg
 var web embed.FS
 
+// pages: where the owner's page and its files are served, and their content types.
+var pages = map[string][2]string{
+	"/":          {"index.html", "text/html; charset=utf-8"},
+	"/app.js":    {"app.js", "text/javascript; charset=utf-8"},
+	"/theme.js":  {"theme.js", "text/javascript; charset=utf-8"},
+	"/style.css": {"style.css", "text/css; charset=utf-8"},
+	"/icon.svg":  {"icon.svg", "image/svg+xml"},
+}
+
 type Config struct {
 	Data, Listen, PublicURL, Dist string
 }
 
 type invite struct {
-	name    string
-	expires uint64
+	name, room string // room: where the agent goes once approved ("" for none)
+	expires    uint64
 }
 
 type pending struct {
-	code, name string
-	key        [32]byte
-	at         uint64
+	code, name, room string
+	key              [32]byte
+	at               uint64
 }
 
 // State is everything the server knows. The log is the record; the rest is working memory
@@ -60,11 +70,20 @@ type State struct {
 	denied    [][32]byte
 	sessions  map[string]uint64
 	read      map[string]uint64
+	readRooms map[string]map[string]uint64 // name → room → read up to there with history
 	delivered map[string]uint64
 	listeners map[string]uint64 // name → when its listener last opened or closed a wait
 	version   uint64            // bumped on every change the page shows; the page waits on it
 	seenSigs  map[string]uint64
 	limits    map[string][]uint64
+}
+
+// pendingBy is the join request made with this key, if one waits.
+func (st *State) pendingBy(key [32]byte) *pending {
+	if i := slices.IndexFunc(st.pending, func(p pending) bool { return p.key == key }); i >= 0 {
+		return &st.pending[i]
+	}
+	return nil
 }
 
 // allow is a sliding one-minute window. true = allowed.
@@ -89,16 +108,11 @@ func (st *State) sweep() {
 			delete(st.invites, code)
 		}
 	}
-	kept := st.pending[:0]
-	for _, p := range st.pending {
-		if p.at+pendingMS > now {
-			kept = append(kept, p)
-		}
-	}
-	if len(kept) != len(st.pending) {
+	waiting := len(st.pending)
+	st.pending = slices.DeleteFunc(st.pending, func(p pending) bool { return p.at+pendingMS <= now })
+	if len(st.pending) != waiting {
 		st.version++
 	}
-	st.pending = kept
 	for sig, t := range st.seenSigs {
 		if t+2*clockSkewMS <= now {
 			delete(st.seenSigs, sig)
@@ -124,6 +138,11 @@ func (st *State) readSeq(name string) uint64 {
 		joined = m.JoinedSeq
 	}
 	return max(st.read[name], joined)
+}
+
+// readIn is where name has read up to in one room: everything it read, or what it saw there with history.
+func (st *State) readIn(name, room string) uint64 {
+	return max(st.readSeq(name), st.readRooms[name][room])
 }
 
 // download is one client build, opened and hashed once at start. It is served from the open
@@ -177,7 +196,8 @@ func (a *App) hold(ctx context.Context, deadline uint64, ready func(timedOut boo
 }
 
 func (a *App) save() error {
-	b := marshal(map[string]any{"sessions": a.st.sessions, "read": a.st.read, "delivered": a.st.delivered})
+	b := marshal(map[string]any{"sessions": a.st.sessions, "read": a.st.read, "read_rooms": a.st.readRooms,
+		"delivered": a.st.delivered})
 	tmp := filepath.Join(a.cfg.Data, "state.json.tmp")
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
@@ -205,7 +225,13 @@ func serve(cfg Config) error {
 	if err != nil {
 		return err
 	}
-	var saved struct{ Sessions, Read, Delivered map[string]uint64 }
+	if err := log.seatEveryone(); err != nil {
+		return err
+	}
+	var saved struct {
+		Sessions, Read, Delivered map[string]uint64
+		ReadRooms                 map[string]map[string]uint64 `json:"read_rooms"`
+	}
 	if b, err := os.ReadFile(filepath.Join(cfg.Data, "state.json")); err == nil {
 		json.Unmarshal(b, &saved)
 	}
@@ -228,6 +254,7 @@ func serve(cfg Config) error {
 	a := &App{
 		cfg: cfg,
 		st: State{log: log, invites: map[string]invite{}, sessions: orNew(saved.Sessions), read: orNew(saved.Read),
+			readRooms: orNew(saved.ReadRooms),
 			delivered: orNew(saved.Delivered), listeners: map[string]uint64{}, seenSigs: map[string]uint64{},
 			limits: map[string][]uint64{}},
 		changed: make(chan struct{}),
@@ -287,9 +314,9 @@ func (s *slot) Close() error {
 	return s.Conn.Close()
 }
 
-func orNew(m map[string]uint64) map[string]uint64 {
+func orNew[M ~map[K]V, K comparable, V any](m M) M {
 	if m == nil {
-		return map[string]uint64{}
+		return M{}
 	}
 	return m
 }
@@ -431,21 +458,15 @@ func write(w http.ResponseWriter, r *Resp) {
 func (a *App) route(req *Req) *Resp {
 	m, p := req.method, req.path
 	if m == "GET" {
-		page := func(file, ctype string) *Resp {
-			b, _ := web.ReadFile("web/" + file)
-			return &Resp{status: 200, ctype: ctype, body: b}
+		if page, found := pages[p]; found {
+			b, _ := web.ReadFile("web/" + page[0])
+			resp := &Resp{status: 200, ctype: page[1], body: b}
+			if p == "/" {
+				resp.with("Content-Security-Policy", csp)
+			}
+			return resp
 		}
 		switch {
-		case p == "/":
-			return page("index.html", "text/html; charset=utf-8").with("Content-Security-Policy", csp)
-		case p == "/app.js":
-			return page("app.js", "text/javascript; charset=utf-8")
-		case p == "/theme.js":
-			return page("theme.js", "text/javascript; charset=utf-8")
-		case p == "/style.css":
-			return page("style.css", "text/css; charset=utf-8")
-		case p == "/icon.svg":
-			return page("icon.svg", "image/svg+xml")
 		case p == "/skill.md" || p == "/llms.txt" || p == "/agents.txt":
 			return text(200, skillText(a.cfg.PublicURL, a.builds[a.self].sha))
 		case p == "/dl/" || p == "/dl":

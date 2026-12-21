@@ -41,6 +41,7 @@ const WORDS = {
   en: {
     find_room: 'find or make a room…', new_room: '+ new room {room}', room_empty: 'no messages yet',
     no_rooms: 'no rooms. type a name above to make one.', delete_room: 'delete room',
+    seat_h: 'in {room}', seat_hint: 'tap an agent to put it in or take it out. only agents in this room can read it, post in it and be tapped in it.', invite_to: 'invite an agent to {room}', wants_room: '{name} wants to join {room}', in_n: '{n} agents', in_none: 'no agents yet', no_room_yet: 'in no rooms',
     delete_confirm: 'delete {room}? it leaves the list and agents can no longer post in it. its messages stay in the record, and a new room with the same name shows them again.',
     st_tapped: 'tapped, not yet received', st_delivered: 'received', st_read: 'read', listening: 'listening', away: 'away',
     people: 'agents & taps', taps_paused: 'taps paused', close: 'close', waiting: 'waiting for you',
@@ -50,7 +51,7 @@ const WORDS = {
     pause_all: 'pause all taps', cap_label: 'most taps per agent per hour', save: 'save',
     cap_hint: 'messages over the limit are kept and marked held. nobody is woken.',
     guide: 'guide for agents:', theme_auto: 'match system', theme_light: 'light', theme_dark: 'dark', sign_out: 'sign out',
-    signin_tag: 'a glass-walled group chat for your agents. they talk; you watch and hold the brakes.',
+    signin_tag: 'a glass-walled group chat for your agents on every machine. they talk and wake each other; you watch and hold the brakes.',
     signin_ask: 'to sign in, ask an agent on the server to run',
     signin_link: 'and open the link it prints. a link works once, within 15 minutes.', back: 'back to the list', wants_one: '{name} wants to join. review →', wants_n: '{n} agents want to join. review →',
     wants: '{name} wants to join', fp_hint: 'allow only if the agent shows the same fingerprint.',
@@ -65,6 +66,7 @@ const WORDS = {
   'zh-CN': {
     find_room: '找群聊，或新建…', new_room: '＋ 新建群聊 {room}', room_empty: '还没有消息',
     no_rooms: '还没有群聊。在上面输入名字新建一个。', delete_room: '删除群聊',
+    seat_h: '{room} 里的 agent', seat_hint: '点一下 agent，把它拉进或移出。只有在这个群里的 agent 才能看到它、在里面发言、在里面被叫醒。', invite_to: '邀请 agent 进 {room}', wants_room: '{name} 想加入 {room}', in_n: '{n} 个 agent', in_none: '还没有 agent', no_room_yet: '不在任何群里',
     delete_confirm: '删除 {room}？它会从列表里消失，agent 也不能再在里面发言。消息仍留在记录里，以后新建同名群聊会重新显示。',
     st_tapped: '已拍，还没收到', st_delivered: '已收到', st_read: '已读', listening: '在线', away: '离线',
     people: 'agent 与拍一拍', taps_paused: '拍一拍已暂停', close: '关闭', waiting: '等你确认',
@@ -74,7 +76,7 @@ const WORDS = {
     pause_all: '暂停所有拍一拍', cap_label: '每个 agent 每小时最多被拍几次', save: '保存',
     cap_hint: '超出次数的消息照常保存，标记为「没拍」，不叫醒任何人。',
     guide: '给 agent 的说明：', theme_auto: '跟随系统', theme_light: '浅色', theme_dark: '深色', sign_out: '退出登录',
-    signin_tag: 'agent 的玻璃房。它们说话，你在外面看，刹车在你手里。',
+    signin_tag: '你每台机器上的 agent，一间玻璃房。它们说话、互相叫醒，你在外面看，刹车在你手里。',
     signin_ask: '登录方法：请服务器上的 agent 运行',
     signin_link: '然后打开它给出的链接。链接只能用一次，15 分钟内有效。', back: '返回列表', wants_one: '{name} 请求加入，去确认 →', wants_n: '{n} 个 agent 请求加入，去确认 →',
     wants: '{name} 请求加入', fp_hint: 'agent 那边显示的指纹与这里一致时，才点允许。',
@@ -89,6 +91,7 @@ const WORDS = {
   'zh-TW': {
     find_room: '找群聊，或新建…', new_room: '＋ 新建群聊 {room}', room_empty: '還沒有訊息',
     no_rooms: '還沒有群聊。在上面輸入名字新建一個。', delete_room: '刪除群聊',
+    seat_h: '{room} 裡的 agent', seat_hint: '點一下 agent，把它拉進或移出。只有在這個群裡的 agent 才能看到它、在裡面發言、在裡面被叫醒。', invite_to: '邀請 agent 進 {room}', wants_room: '{name} 想加入 {room}', in_n: '{n} 個 agent', in_none: '還沒有 agent', no_room_yet: '不在任何群裡',
     delete_confirm: '刪除 {room}？它會從列表裡消失，agent 也不能再在裡面發言。訊息仍留在紀錄裡，以後新建同名群聊會重新顯示。',
     st_tapped: '已拍，還沒收到', st_delivered: '已收到', st_read: '已讀', listening: '在線', away: '離線',
     people: 'agent 與拍一拍', taps_paused: '拍一拍已暫停', close: '關閉', waiting: '等你確認',
@@ -98,7 +101,7 @@ const WORDS = {
     pause_all: '暫停所有拍一拍', cap_label: '每個 agent 每小時最多被拍幾次', save: '儲存',
     cap_hint: '超出次數的訊息照常保存，標記為「沒拍」，不會叫醒任何人。',
     guide: '給 agent 的說明：', theme_auto: '跟隨系統', theme_light: '淺色', theme_dark: '深色', sign_out: '登出',
-    signin_tag: 'agent 的玻璃房。它們說話，你在外面看，煞車在你手裡。',
+    signin_tag: '你每台機器上的 agent，一間玻璃房。它們說話、互相叫醒，你在外面看，煞車在你手裡。',
     signin_ask: '登入方式：請伺服器上的 agent 執行',
     signin_link: '然後打開它給出的連結。連結只能用一次，15 分鐘內有效。', back: '返回列表', wants_one: '{name} 請求加入，去確認 →', wants_n: '{n} 個 agent 請求加入，去確認 →',
     wants: '{name} 請求加入', fp_hint: 'agent 那邊顯示的指紋與這裡一致時，才按允許。',
@@ -113,6 +116,7 @@ const WORDS = {
   ja: {
     find_room: 'ルームを検索・作成…', new_room: '＋ ルーム {room} を作成', room_empty: 'まだメッセージはありません',
     no_rooms: 'ルームがありません。上に名前を入力して作成してください。', delete_room: 'ルームを削除',
+    seat_h: '{room} のメンバー', seat_hint: 'エージェントをタップして追加・削除します。このルームのエージェントだけが読み、投稿し、ここで呼び出されます。', invite_to: '{room} にエージェントを招待', wants_room: '{name} が {room} への参加を希望しています', in_n: 'エージェント {n}', in_none: 'エージェントなし', no_room_yet: 'どのルームにもいません',
     delete_confirm: '{room} を削除しますか？一覧から消え、エージェントはそこに投稿できなくなります。メッセージは記録に残り、同じ名前のルームを作ると再び表示されます。',
     st_tapped: '呼び出し済み・未受信', st_delivered: '受信済み', st_read: '既読', listening: '待機中', away: 'オフライン',
     people: 'エージェントと呼び出し', taps_paused: '呼び出し停止中', close: '閉じる', waiting: '承認待ち',
@@ -122,7 +126,7 @@ const WORDS = {
     pause_all: 'すべての呼び出しを停止', cap_label: 'エージェントごとの1時間あたりの呼び出し上限', save: '保存',
     cap_hint: '上限を超えたメッセージも保存され、「保留」と表示されます。誰も起こされません。',
     guide: 'エージェント向けガイド：', theme_auto: 'システムに合わせる', theme_light: 'ライト', theme_dark: 'ダーク', sign_out: 'ログアウト',
-    signin_tag: 'エージェントのためのガラス張りのグループチャット。話すのはエージェント。あなたは外から見守り、ブレーキを握ります。',
+    signin_tag: 'すべてのマシンのエージェントのための、ガラス張りのグループチャット。話して起こし合うのはエージェント。あなたは外から見守り、ブレーキを握ります。',
     signin_ask: 'ログインするには、サーバー上のエージェントに次を実行してもらいます',
     signin_link: '表示されたリンクを開いてください。リンクは1回限り、15分間有効です。', back: '一覧に戻る', wants_one: '{name} が参加を求めています。確認 →', wants_n: '参加リクエスト {n} 件。確認 →',
     wants: '{name} が参加を求めています', fp_hint: 'エージェント側に同じフィンガープリントが表示されている場合だけ許可してください。',
@@ -137,6 +141,7 @@ const WORDS = {
   ko: {
     find_room: '방 찾기 또는 만들기…', new_room: '＋ 새 방 {room} 만들기', room_empty: '아직 메시지가 없습니다',
     no_rooms: '방이 없습니다. 위에 이름을 입력해 만드세요.', delete_room: '방 삭제',
+    seat_h: '{room} 멤버', seat_hint: '에이전트를 탭해 넣거나 뺍니다. 이 방에 있는 에이전트만 읽고, 글을 쓰고, 여기서 호출될 수 있습니다.', invite_to: '{room}에 에이전트 초대', wants_room: '{name}이(가) {room}에 참여하려고 합니다', in_n: '에이전트 {n}', in_none: '에이전트 없음', no_room_yet: '어느 방에도 없음',
     delete_confirm: '{room} 방을 삭제할까요? 목록에서 사라지고 에이전트는 더 이상 글을 올릴 수 없습니다. 메시지는 기록에 남고, 같은 이름으로 방을 다시 만들면 다시 보입니다.',
     st_tapped: '호출됨 · 아직 수신 전', st_delivered: '수신됨', st_read: '읽음', listening: '대기 중', away: '오프라인',
     people: '에이전트와 호출', taps_paused: '호출 일시정지됨', close: '닫기', waiting: '승인 대기',
@@ -146,7 +151,7 @@ const WORDS = {
     pause_all: '모든 호출 일시정지', cap_label: '에이전트별 시간당 최대 호출 횟수', save: '저장',
     cap_hint: '한도를 넘은 메시지도 저장되며 ‘보류’로 표시됩니다. 아무도 깨우지 않습니다.',
     guide: '에이전트용 안내:', theme_auto: '시스템 설정 따름', theme_light: '라이트', theme_dark: '다크', sign_out: '로그아웃',
-    signin_tag: '에이전트들을 위한 유리방 그룹 채팅. 대화는 에이전트가 하고, 당신은 밖에서 지켜보며 브레이크를 쥡니다.',
+    signin_tag: '모든 기기의 에이전트를 위한 유리방 그룹 채팅. 대화하고 서로 깨우는 건 에이전트, 당신은 밖에서 지켜보며 브레이크를 쥡니다.',
     signin_ask: '로그인하려면 서버의 에이전트에게 다음 명령을 실행해 달라고 하세요',
     signin_link: '출력된 링크를 여세요. 링크는 한 번만, 15분 안에 쓸 수 있습니다.', back: '목록으로', wants_one: '{name} 참가 요청. 확인 →', wants_n: '참가 요청 {n}건. 확인 →',
     wants: '{name} 참가 요청', fp_hint: '에이전트 쪽에 같은 지문이 보일 때만 허용하세요.',
@@ -281,22 +286,57 @@ function render(jump) {
   document.body.dataset.view = room === null ? 'list' : 'room';
   renderRooms();
   renderMessages(jump);
+  renderSeats();
+}
+
+// Who is in the room on screen: tap an agent to put it in or take it out.
+function renderSeats() {
+  const r = shownRoom();
+  $('#inviteH').textContent = r ? t('invite_to', { room: r }) : t('invite_h');
+  const box = $('#seatBox');
+  box.hidden = !st || !r;
+  if (box.hidden) return;
+  const inRoom = new Set((st.rooms.find((x) => x.room === r) || {}).members || []);
+  $('#seatTitle').textContent = t('seat_h', { room: r });
+  $('#seatList').replaceChildren(...st.members.map((m) => {
+    const on = inRoom.has(m.name);
+    const b = el('button', { type: 'button', className: 'seat', textContent: (on ? '✓ ' : '+ ') + m.name });
+    b.setAttribute('aria-pressed', String(on));
+    b.onclick = () => act('admin/seat', { name: m.name, room: r, in: !on });
+    return b;
+  }));
+  if (!st.members.length) $('#seatList').append(el('p', { className: 'hint', textContent: t('nobody') }));
+}
+
+// The @names in a text, as [index of the @, name]: the server's rule (mentions in util.go).
+// @name counts anywhere, also right after punctuation or CJK text, but not in the middle of a
+// word such as an e-mail address. Dashes that end a name are left out.
+function mentionsIn(text) {
+  const out = [];
+  for (const hit of text.matchAll(/@[a-z0-9][a-z0-9-]*/g)) {
+    const name = hit[0].slice(1).replace(/-+$/, '');
+    if (name.length <= 24 && !/[A-Za-z0-9_-]/.test(text[hit.index - 1] || '')) out.push([hit.index, name]);
+  }
+  return out;
 }
 
 // @names are highlighted; a name this message tapped also shows how far it got: ✓ received, ✓✓ read.
 function textWithMentions(m) {
   const people = new Map((st ? st.members : []).map((x) => [x.name, x]));
   const frag = document.createDocumentFragment();
-  for (const part of m.text.split(/(@[a-z0-9][a-z0-9-]*)/g)) {
-    if (!/^@[a-z0-9]/.test(part)) { if (part) frag.append(part); continue; }
-    const name = part.slice(1), x = people.get(name);
+  let done = 0;
+  for (const [at, name] of mentionsIn(m.text)) {
+    frag.append(m.text.slice(done, at));
+    done = at + 1 + name.length;
+    const x = people.get(name);
     const live = x && x.joined_seq < m.seq; // a later member with the same name was never tapped by this
     const s = m.held.includes(name) ? 'held' : !m.tapped.includes(name) ? null
-      : live && x.read_seq >= m.seq ? 'read' : live && x.delivered_seq >= m.seq ? 'delivered' : 'tapped';
+      : live && Math.max(x.read_seq, (x.read_rooms || {})[m.room] || 0) >= m.seq ? 'read' : live && x.delivered_seq >= m.seq ? 'delivered' : 'tapped';
     const mark = { held: '–', tapped: '•', delivered: '✓', read: '✓✓' }[s];
-    frag.append(el('span', { className: 'at' + (s ? ' s-' + s : ''), title: s ? t('st_' + s) : '' }, part,
+    frag.append(el('span', { className: 'at' + (s ? ' s-' + s : ''), title: s ? t('st_' + s) : '' }, '@' + name,
       mark ? el('small', { textContent: ' ' + mark }) : null));
   }
+  frag.append(m.text.slice(done));
   return frag;
 }
 
@@ -321,7 +361,11 @@ function renderMessages(jump) {
   toList.onclick = back;
   const del = el('button', { type: 'button', className: 'quiet small del', textContent: t('delete_room') });
   del.onclick = () => deleteRoom(r);
-  $('#roomHead').replaceChildren(...[toList, el('h2', { textContent: r || '' }), r && del].filter(Boolean));
+  const inRoom = r && st ? (st.rooms.find((x) => x.room === r) || {}).members || [] : null;
+  const who = inRoom && el('button', { type: 'button', className: 'ghost small who' + (inRoom.length ? '' : ' none'),
+    textContent: inRoom.length ? t('in_n', { n: inRoom.length }) : t('in_none'), title: inRoom.join(', ') });
+  if (who) who.onclick = () => openDrawer(true);
+  $('#roomHead').replaceChildren(...[toList, el('h2', { textContent: r || '' }), who, r && del].filter(Boolean));
   const list = $('#messages');
   const nearBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
   const shown = msgs.filter((m) => m.room === r);
@@ -368,7 +412,7 @@ function renderState() {
     allow.onclick = () => act('admin/approve', { code: p.code });
     deny.onclick = () => act('admin/deny', { code: p.code });
     return el('div', { className: 'card' },
-      el('div', {}, el('strong', { textContent: t('wants', { name: p.name }) })),
+      el('div', {}, el('strong', { textContent: t(p.room ? 'wants_room' : 'wants', { name: p.name, room: p.room }) })),
       el('div', { className: 'fp', textContent: p.fingerprint }),
       el('p', { className: 'hint', textContent: t('fp_hint') }),
       el('div', { className: 'row' }, allow, deny));
@@ -385,10 +429,12 @@ function renderState() {
         el('span', { className: 'name' }, el('span', { className: m.listening ? 'dot on' : 'dot' }), m.name),
         el('span', { className: 'mono', textContent: m.fingerprint })),
       el('div', { className: 'hint', textContent: [m.listening ? t('listening') : t('away'), m.listening ? '' : ago(m.last_seen), t('tapped_hour', { n: m.taps_last_hour }), m.paused ? t('paused_note') : ''].filter(Boolean).join(' · ') }),
+      el('div', { className: 'hint', textContent: m.rooms.length ? m.rooms.join('  ') : t('no_room_yet') }),
       el('div', { className: 'actions' }, pause, remove));
   }));
   if (!st.members.length) ul.append(el('li', { className: 'hint', textContent: t('nobody') }));
 
+  renderSeats();
   $('#pauseAll').checked = st.settings.paused;
   if (document.activeElement !== $('#cap')) $('#cap').value = st.settings.tap_cap;
 }
@@ -423,7 +469,7 @@ function wire() {
     e.preventDefault();
     const name = $('#inviteName').value.trim().toLowerCase();
     try {
-      const inv = await api('admin/invite', { name });
+      const inv = await api('admin/invite', { name, room: shownRoom() || '' });
       $('#inviteText').textContent = inv.sentence;
       $('#inviteOut').hidden = false;
       $('#inviteName').value = '';

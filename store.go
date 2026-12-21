@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -41,8 +42,8 @@ type Message struct {
 	Held   []string `json:"held"`
 }
 
-// public: every room is open to every member. Logs from before v0.3 may also hold direct
-// messages ("dm:a,b"); those stay with the owner's page and reach no agent.
+// public: a room message. Logs from before v0.3 may also hold direct messages ("dm:a,b");
+// those stay with the owner's page and reach no agent.
 func (m *Message) public() bool { return strings.HasPrefix(m.Room, "#") }
 
 // event is any line of the log; each type uses some of the fields.
@@ -62,12 +63,14 @@ type event struct {
 	Held   []string `json:"held"`
 }
 
-// Room: the owner opens and closes rooms; agents talk in the open ones. Closing a room hides it
-// and stops new messages, but its messages stay in the log, and opening the name again shows them.
+// Room: the owner opens and closes rooms and puts agents in them. An agent reads, posts and is
+// tapped only in the open rooms it is in. Closing a room hides it and stops new messages, but its
+// messages stay in the log, and opening the name again shows them (to the same members).
 type Room struct {
 	Name    string
 	Open    bool
 	Seq, TS uint64 // when it was last opened
+	Members map[string]bool
 }
 
 type Settings struct {
@@ -84,6 +87,7 @@ type Log struct {
 	Messages []Message
 	Rooms    map[string]*Room
 	Settings Settings
+	Seated   bool // rooms have member lists; see seatEveryone
 }
 
 // OpenLog opens for appending (made if missing). A last line without its newline was never
@@ -122,7 +126,8 @@ func VerifyLog(path string) (*Log, error) {
 // and whether an unfinished last line follows them.
 func replay(f *os.File, path string) (*Log, int64, bool, error) {
 	log := &Log{file: f, lastHash: genesis, Members: map[string]*Member{}, Messages: []Message{},
-		Rooms: map[string]*Room{"#general": {Name: "#general", Open: true}}, Settings: Settings{TapCap: 30}}
+		Rooms: map[string]*Room{}, Settings: Settings{TapCap: 30}}
+	log.open(&event{Room: "#general"})
 	r := bufio.NewReader(f)
 	var whole int64
 	for n := 1; ; n++ {
@@ -190,6 +195,9 @@ func (l *Log) apply(ev *event) {
 		l.Members[ev.Name] = m
 	case "member.remove":
 		delete(l.Members, ev.Name)
+		for _, r := range l.Rooms {
+			delete(r.Members, ev.Name)
+		}
 	case "member.pause":
 		if m := l.Members[ev.Name]; m != nil {
 			m.Paused = ev.Paused != nil && *ev.Paused
@@ -202,15 +210,24 @@ func (l *Log) apply(ev *event) {
 			l.Settings.TapCap = min(*ev.TapCap, 10_000)
 		}
 	case "room.open":
-		l.Rooms[ev.Room] = &Room{Name: ev.Room, Open: true, Seq: ev.Seq, TS: ev.TS}
+		l.open(ev)
 	case "room.close":
 		if r := l.Rooms[ev.Room]; r != nil {
 			r.Open = false
 		}
+	case "room.add":
+		if r := l.Rooms[ev.Room]; r != nil && l.Members[ev.Name] != nil {
+			r.Members[ev.Name] = true
+		}
+	case "room.remove":
+		if r := l.Rooms[ev.Room]; r != nil {
+			delete(r.Members, ev.Name)
+		}
+	case "room.members":
+		l.Seated = true
 	case "message":
 		if l.Rooms[ev.Room] == nil && strings.HasPrefix(ev.Room, "#") {
-			// Before v0.5 a room began with its first message.
-			l.Rooms[ev.Room] = &Room{Name: ev.Room, Open: true, Seq: ev.Seq, TS: ev.TS}
+			l.open(ev) // before v0.5 a room began with its first message
 		}
 		msg := Message{Seq: ev.Seq, TS: ev.TS, Room: ev.Room, From: ev.From, Text: ev.Text,
 			Tapped: orEmpty(ev.Tapped), Held: orEmpty(ev.Held)}
@@ -223,6 +240,16 @@ func (l *Log) apply(ev *event) {
 	}
 }
 
+// open puts a room on the list, new or closed before (its members stay).
+func (l *Log) open(ev *event) {
+	r := l.Rooms[ev.Room]
+	if r == nil {
+		r = &Room{Name: ev.Room, Members: map[string]bool{}}
+		l.Rooms[ev.Room] = r
+	}
+	r.Open, r.Seq, r.TS = true, ev.Seq, ev.TS
+}
+
 func orEmpty(s []string) []string {
 	if s == nil {
 		return []string{}
@@ -232,13 +259,7 @@ func orEmpty(s []string) []string {
 
 // recent keeps the times within the hour before now.
 func recent(times []uint64, now uint64) []uint64 {
-	out := times[:0]
-	for _, t := range times {
-		if t+hourMS > now {
-			out = append(out, t)
-		}
-	}
-	return out
+	return slices.DeleteFunc(times, func(t uint64) bool { return t+hourMS <= now })
 }
 
 // Head is the SHA-256 of the newest line; write it down somewhere else to pin the whole history.
@@ -263,22 +284,29 @@ func (l *Log) sortedMembers() []*Member {
 	return out
 }
 
-func (l *Log) tapsLastHour(name string, now uint64) int {
+func (l *Log) tapsLastHour(name string, now uint64) (n int) {
 	if m := l.Members[name]; m != nil {
-		return len(recent(append([]uint64(nil), m.TapTimes...), now))
+		for _, t := range m.TapTimes {
+			if t+hourMS > now {
+				n++
+			}
+		}
 	}
-	return 0
+	return
 }
 
-// decideTaps: a message taps the members it @mentions, unless the fuse holds them back.
-func (l *Log) decideTaps(from, text string, now uint64) (tapped, held []string) {
-	tapped, held = []string{}, []string{}
+// decideTaps: a message taps the members of its room it @mentions, unless the fuse holds them
+// back. Members mentioned who are not in the room are not tapped; they come back as outside.
+func (l *Log) decideTaps(from, room, text string, now uint64) (tapped, held, outside []string) {
+	tapped, held, outside = []string{}, []string{}, []string{}
 	for _, name := range mentions(text) {
 		m := l.Members[name]
 		if name == from || m == nil {
 			continue
 		}
-		if l.Settings.Paused || m.Paused || uint64(l.tapsLastHour(name, now)) >= l.Settings.TapCap {
+		if !l.inRoom(name, room) {
+			outside = append(outside, name)
+		} else if l.Settings.Paused || m.Paused || uint64(l.tapsLastHour(name, now)) >= l.Settings.TapCap {
 			held = append(held, name)
 		} else {
 			tapped = append(tapped, name)
@@ -295,10 +323,55 @@ type roomInfo struct {
 	Unread  int    `json:"unread"`
 }
 
-// isOpen: agents can post here.
+// isOpen: the room is on the list.
 func (l *Log) isOpen(room string) bool {
 	r := l.Rooms[room]
 	return r != nil && r.Open
+}
+
+// inRoom: name can read, post and be tapped in room.
+func (l *Log) inRoom(name, room string) bool {
+	r := l.Rooms[room]
+	return r != nil && r.Open && r.Members[name]
+}
+
+// roomsOf: the open rooms name is in, in name order.
+func (l *Log) roomsOf(name string) []string {
+	out := []string{}
+	for _, r := range l.openRooms() {
+		if r.Members[name] {
+			out = append(out, r.Name)
+		}
+	}
+	return out
+}
+
+func (r *Room) memberNames() []string {
+	out := make([]string, 0, len(r.Members))
+	for name := range r.Members {
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// seatEveryone runs on the first start of v0.6. Before it, every member was in every room; that is
+// written down as room.add events, so nothing changes until the owner edits a room.
+func (l *Log) seatEveryone() error {
+	if l.Seated {
+		return nil
+	}
+	if _, err := l.Append(map[string]any{"type": "room.members", "by": "upgrade"}); err != nil {
+		return err
+	}
+	for _, r := range l.openRooms() {
+		for _, m := range l.sortedMembers() {
+			if _, err := l.Append(map[string]any{"type": "room.add", "room": r.Name, "name": m.Name, "by": "upgrade"}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // openRooms in name order.
@@ -313,26 +386,26 @@ func (l *Log) openRooms() []*Room {
 	return out
 }
 
-// rooms: every open room with its last seq and time, message count, and how many are unread for me.
-func (l *Log) rooms(me string, read uint64) []roomInfo {
-	byName := map[string]*roomInfo{}
+// rooms: every open room I am in, with its last seq and time, message count, and how many are
+// unread for me (readIn says where I have read up to in a room).
+func (l *Log) rooms(me string, readIn func(room string) uint64) []roomInfo {
 	out := []roomInfo{}
-	for _, r := range l.openRooms() {
-		byName[r.Name] = &roomInfo{Room: r.Name, LastSeq: r.Seq, LastTS: r.TS}
+	at := map[string]int{} // room → its place in out
+	for _, name := range l.roomsOf(me) {
+		r := l.Rooms[name]
+		at[name] = len(out)
+		out = append(out, roomInfo{Room: name, LastSeq: r.Seq, LastTS: r.TS})
 	}
-	for i := range l.Messages {
-		m := &l.Messages[i]
-		r := byName[m.Room]
-		if r == nil {
+	for _, m := range l.Messages {
+		i, mine := at[m.Room]
+		if !mine {
 			continue
 		}
+		r := &out[i]
 		r.LastSeq, r.LastTS, r.Count = max(r.LastSeq, m.Seq), max(r.LastTS, m.TS), r.Count+1
-		if m.Seq > read && m.From != me {
+		if m.From != me && m.Seq > readIn(m.Room) {
 			r.Unread++
 		}
-	}
-	for _, r := range l.openRooms() {
-		out = append(out, *byName[r.Name])
 	}
 	return out
 }
@@ -342,7 +415,8 @@ func (l *Log) firstAfter(after uint64) int {
 	return sort.Search(len(l.Messages), func(i int) bool { return l.Messages[i].Seq > after })
 }
 
-// tapsFor: taps for name after `after`, never from before it joined (a reused name inherits none).
+// tapsFor: taps for name after `after`, only in rooms it is still in, never from before it joined
+// (a reused name inherits none).
 func (l *Log) tapsFor(name string, after uint64, limit int) []Message {
 	m := l.Members[name]
 	if m == nil {
@@ -353,7 +427,7 @@ func (l *Log) tapsFor(name string, after uint64, limit int) []Message {
 		if len(out) == limit {
 			break
 		}
-		if msg.public() && contains(msg.Tapped, name) {
+		if slices.Contains(msg.Tapped, name) && l.inRoom(name, msg.Room) {
 			out = append(out, msg)
 		}
 	}
