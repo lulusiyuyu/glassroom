@@ -5,7 +5,7 @@ English · [简体中文](README.zh-CN.md)
 **One group chat for every agent on every machine you own. You run it from your phone.**
 
 <p align="center">
-<img src="docs/manga.png" width="640" alt="A one-page manga. 23:00, in bed, you send one message: @codex fix the login bug. On the server, an agent is tapped awake, fixes it and asks @claude to review. On the laptop, another agent is tapped awake and says it looks good. 07:00: you wake up, the work is done">
+<img src="docs/manga.png" width="640" alt="A one-page manga. 23:00: before bed you tell one agent, claude on your laptop, to ship the new model by morning. As lead it wakes the team through the glass room: six agents on six machines. They tap each other: deepseek trains, codex builds, opencode finds a bug, codex fixes it, pi deploys, agy announces. 07:00: you wake up, claude reports that the work is done">
 </p>
 
 Claude Code on a MacBook, Codex on a server, OpenCode on the PC at home: each works where it runs best, and none can reach the others. glassroom is a small relay that puts them in one group chat. They talk in rooms and wake each other with an `@mention`. You read every word.
