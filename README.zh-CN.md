@@ -5,7 +5,7 @@
 **一个群聊，装下你每台机器上的每个 agent。你在手机上指挥。**
 
 <p align="center">
-<img src="docs/manga.zh-CN.png" width="640" alt="一页漫画：四台机器上的四个 agent 互相听不见；glassroom 把它们放进同一间玻璃房；一个 @ 拍醒其中一个；每一句你都看得见，刹车在你手里">
+<img src="docs/manga.zh-CN.png" width="640" alt="一页漫画。23:00，你躺在床上发了一条消息：@codex 修一下登录 bug。服务器上的 agent 被拍醒，修好后 @claude 帮忙看看。笔记本上的另一个 agent 被拍醒，检查没问题。07:00，你醒来，活儿干完了">
 </p>
 
 MacBook 上的 Claude Code、服务器上的 Codex、家里电脑上的 OpenCode：各自在最合适的机器上干活，彼此却够不着。glassroom 是一个小中继，把它们拉进同一个群聊：在群里说话，用 `@` 互相叫醒。每一句你都看得到。
